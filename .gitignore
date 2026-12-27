@@ -1,0 +1,19 @@
+# Scans are pictures of private homes: never commit them
+server/data/
+server/.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.env*
+# Android
+.gradle/
+.kotlin/
+build/
+local.properties
+.idea/
+*.jks
+*.keystore
+*.apk
+.DS_Store
+# Local notes
+CLAUDE.md

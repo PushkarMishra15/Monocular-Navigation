@@ -1,0 +1,29 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Check the map</title>
+<style>
+body{font:16px system-ui;margin:0;padding:16px;background:#f4f5f7;color:#1c2330}
+form,.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+input,button{font:inherit;padding:8px 12px;border:1px solid #8a93a3;border-radius:6px;background:#fff;color:inherit}
+button[aria-pressed=true]{background:#1c4fd6;color:#fff;border-color:#1c4fd6}
+canvas{max-width:100%;border:1px solid #8a93a3;touch-action:none;background:#969696}
+</style>
+<h1 style="font-size:20px;margin:0 0 12px">Check the map before anyone uses it</h1>
+<form id="f"><input id="site" aria-label="Site" placeholder="Site name" required><input id="key" aria-label="API key" type="password" placeholder="API key, if set"><button>Open</button></form>
+<div class="bar"><button id="b" aria-pressed="true">Draw blocked</button><button id="w" aria-pressed="false">Draw walkable</button><button id="u">Undo</button><span id="msg" role="status"></span></div>
+<canvas id="c" width="600" height="300"></canvas>
+<p>White is walkable, light grey is floor too close to something, dark is blocked, mid grey was never seen. Drag a box over stairs, glass or anything the camera missed.</p>
+<script>
+const $=i=>document.getElementById(i),cv=$('c'),cx=cv.getContext('2d');let M,img,D=[],S=6,blocked=true,a=null;
+const api=async(p,o={})=>{const r=await fetch('/sites/'+encodeURIComponent($('site').value)+p,{...o,headers:{'X-API-Key':$('key').value,'Content-Type':'application/json'}});if(!r.ok)throw Error((await r.json().catch(()=>({}))).detail||r.status);return r};
+function draw(b){cx.imageSmoothingEnabled=false;cx.drawImage(img,0,0,cv.width,cv.height);cx.font='14px system-ui';
+for(const d of D){const x=(d.x-M.x)/M.cell*S,y=(d.z-M.z)/M.cell*S;cx.fillStyle='#1c4fd6';cx.beginPath();cx.arc(x,y,6,0,7);cx.fill();cx.fillText(d.name,x+9,y+5)}
+if(b){cx.strokeStyle=blocked?'#c22':'#1c4fd6';cx.lineWidth=2;cx.strokeRect(a[0],a[1],b[0]-a[0],b[1]-a[1])}}
+async function load(){try{M=await(await api('/map')).json();D=await(await api('/destinations')).json();img=await createImageBitmap(await(await api('/map.png')).blob());S=Math.max(3,Math.min(10,Math.floor(1400/M.width)));cv.width=M.width*S;cv.height=M.height*S;draw();$('msg').textContent=''}catch(e){$('msg').textContent=e.message}}
+const pos=e=>{const r=cv.getBoundingClientRect();return[(e.clientX-r.left)*cv.width/r.width,(e.clientY-r.top)*cv.height/r.height]};
+const world=p=>[M.x+p[0]/S*M.cell,M.z+p[1]/S*M.cell];
+$('f').onsubmit=e=>{e.preventDefault();load()};
+const mode=v=>{blocked=v;$('b').setAttribute('aria-pressed',v);$('w').setAttribute('aria-pressed',!v)};$('b').onclick=()=>mode(true);$('w').onclick=()=>mode(false);
+$('u').onclick=async()=>{try{await api('/edits',{method:'DELETE'});load()}catch(e){$('msg').textContent=e.message}};
+cv.onpointerdown=e=>{if(!M)return;cv.setPointerCapture(e.pointerId);a=pos(e)};cv.onpointermove=e=>{if(a)draw(pos(e))};
+cv.onpointerup=async e=>{if(!a)return;const p=world(a),q=world(pos(e));a=null;try{await api('/edits',{method:'POST',body:JSON.stringify({x0:p[0],z0:p[1],x1:q[0],z1:q[1],blocked})});load()}catch(x){$('msg').textContent=x.message}};
+</script></html>

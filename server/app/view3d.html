@@ -1,0 +1,27 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>3D model</title>
+<style>
+body{margin:0;font:16px system-ui;background:#20242c;color:#f2f4f7;overflow:hidden}
+form{position:fixed;top:12px;left:12px;right:12px;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+input,button{font:inherit;padding:8px 12px;border:1px solid #7b8596;border-radius:6px;background:#fff;color:#1c2330}
+input[type=range]{padding:0}label{display:flex;gap:8px;align-items:center}
+canvas{display:block}
+</style>
+<form id="f"><input id="site" aria-label="Site" placeholder="Site name" required><input id="key" aria-label="API key" type="password" placeholder="API key, if set"><button>Open</button>
+<label>Cut height <input id="cut" type="range" min="0.2" max="3.4" step="0.05" value="2.2"></label><span id="msg" role="status">Drag to turn, scroll to zoom, right-drag to move</span></form>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="module">
+import * as T from 'three';import{OrbitControls}from'three/addons/controls/OrbitControls.js';import{PLYLoader}from'three/addons/loaders/PLYLoader.js';
+const $=i=>document.getElementById(i),r=new T.WebGLRenderer({antialias:true}),s=new T.Scene(),c=new T.PerspectiveCamera(55,1,.05,200),o=new OrbitControls(c,r.domElement);
+document.body.append(r.domElement);s.background=new T.Color(0x20242c);
+const plane=new T.Plane(new T.Vector3(0,-1,0),0);r.clippingPlanes=[plane];let m=null,low=0;
+const fit=()=>{r.setPixelRatio(Math.min(devicePixelRatio,2));r.setSize(innerWidth,innerHeight);c.aspect=innerWidth/innerHeight;c.updateProjectionMatrix()};onresize=fit;fit();
+const cut=()=>{plane.constant=low+Number($('cut').value)};$('cut').oninput=cut;
+$('f').onsubmit=async e=>{e.preventDefault();$('msg').textContent='Loading';try{
+const q=await fetch('/sites/'+encodeURIComponent($('site').value)+'/mesh.ply',{headers:{'X-API-Key':$('key').value}});
+if(!q.ok)throw Error((await q.json().catch(()=>({}))).detail||q.status);
+const g=new PLYLoader().parse(await q.arrayBuffer());g.computeBoundingBox();const b=g.boundingBox,k=b.getCenter(new T.Vector3()),d=b.getSize(new T.Vector3());
+if(m){s.remove(m);m.geometry.dispose()}m=new T.Mesh(g,new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide}));s.add(m);
+low=b.min.y;cut();o.target.copy(k);const n=Math.max(d.x,d.z);c.position.set(k.x+n*.45,k.y+n*.75,k.z+n*.65);$('msg').textContent=d.x.toFixed(1)+' x '+d.z.toFixed(1)+' m'}catch(x){$('msg').textContent=x.message}};
+r.setAnimationLoop(()=>{o.update();r.render(s,c)});
+</script></html>

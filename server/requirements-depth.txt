@@ -1,0 +1,2 @@
+# Depth Pro 2. Its weights are licensed for non-commercial research only.
+depth_pro_2 @ git+https://github.com/apple-aiml-research/ml-depth-pro-2
